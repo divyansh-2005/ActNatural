@@ -11,5 +11,7 @@ const html=read('public/index.html')
   .replace(/<link rel="stylesheet".*?>/,()=>'<style>'+css+'</style>')
   .replace(/<script type="module".*?<\/script>/,()=>'<script>'+js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')+'</script>')
 mkdirSync('dist',{recursive:true})
-writeFileSync('dist/Act Natural.html',html+'\n<!--\n'+licenses+'\n-->')
+const output=html+'\n<!--\n'+licenses+'\n-->'
+writeFileSync('dist/Act Natural.html',output)
+writeFileSync('dist/index.html',output)
 console.log('Offline solo game ready in dist/Act Natural.html')

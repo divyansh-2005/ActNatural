@@ -8,7 +8,8 @@ import { setupHud,updateHud,fmt,esc } from './hud.js'
 
 const $=id=>document.getElementById(id)
 const ui=$('ui'),overlay=$('overlay'),canvas=$('world'),tools=$('tools')
-const defaults={name:'',type:'chair',map:0,difficulty:'normal',quality:'high',audio:true,bests:{}}
+const mobile=()=>matchMedia('(pointer:coarse), (max-width:820px)').matches
+const defaults={name:'',type:'chair',map:0,difficulty:'normal',quality:mobile()?'low':'high',audio:true,bests:{}}
 let prefs={...defaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('act-natural-v1')))}catch{}
 const save=()=>{try{localStorage.setItem('act-natural-v1',JSON.stringify(prefs))}catch{}}
@@ -43,7 +44,9 @@ function locationPicker(){
   <small class="center">${diffInfo[prefs.difficulty]}${mode==='host'?' + 1 per friend':''}</small></div>`
 }
 function show(next){
+  const scroll=mode===next?ui.scrollTop:0
   mode=next
+  ui.dataset.screen=mode
   updateTools()
   ui.className=mode==='home'?'':'scrim'
   $('shade').hidden=mode!=='home'
@@ -66,7 +69,7 @@ function show(next){
   }else if(mode==='friends'){
     body=header('Multiplayer')+(location.protocol==='file:'?
       '<p>Open <b>Play Act Natural.cmd</b> from the game folder to host or join a room. Friends on your Wi-Fi can use the LAN address shown in the host window.</p>'+back():
-      '<p class="muted">Play with 2–6 people on the same network. Everyone opens the host’s LAN address and enters the room code.</p>'+btn('host',icon('group')+'Create a room','btn primary')+btn('join',icon('play')+'Join with code')+back())
+      (location.protocol==='https:'?'<p class="muted">Share this page and the room code with up to five friends. Online rooms are temporary and can disconnect after five minutes. For longer sessions use the LAN edition.</p>':'<p class="muted">Play with 2–6 people on the same network. Everyone opens the host’s LAN address and enters the room code.</p>')+btn('host',icon('group')+'Create a room','btn primary')+btn('join',icon('play')+'Join with code')+back())
   }else if(mode==='lobby'){
     const host=room.id===room.hostId
     const address=room.lan||location.origin+'/'
@@ -88,6 +91,7 @@ function show(next){
     body+=btn('leave','Main menu','link')
   }
   ui.innerHTML='<section class="panel">'+body+'</section>'
+  ui.scrollTop=scroll
 }
 function micButton(){return btn('mic',icon('mic')+(voice?'Mic on':'Mic off'),'btn')}
 function dialog(name){
@@ -99,11 +103,11 @@ function dialog(name){
   if(name==='how'){
     body=header('How to play','dismiss')+`<div class="instructions pick">
     <div class="row">${icon('card')}<p><b>Find 3 keycards.</b> Touch the gold diamonds on your map, then get everyone to the green exit at the top.</p></div>
-    <div class="row">${icon('eye')}<p><b>Act natural.</b> Hold Space to freeze before the alert bar fills. A matching floor spot stops you instantly. Already chased? Get behind cover, then freeze.</p></div>
+    <div class="row">${icon('eye')}<p><b>Act natural.</b> Hold ${mobile()?'the freeze button':'Space'} before the alert bar fills. A matching floor spot stops you instantly. Already chased? Get behind cover, then freeze.</p></div>
     <div class="row">${icon('heart')}<p><b>Stick together.</b> Touch a caught friend within 8 seconds to save a team life.</p></div></div>
-    <div class="inset legend"><span><kbd>WASD</kbd> Move</span> <span><kbd>Drag</kbd> Look around</span><br>
+    ${mobile()?'<div class="inset touch-guide">Move with the left stick and swipe the scene to look around. Tap the compass to face north. Tap the lightning button to use your ability.</div>':`<div class="inset legend"><span><kbd>WASD</kbd> Move</span> <span><kbd>Drag</kbd> Look around</span><br>
     <span><kbd>Space</kbd> Freeze</span> <span><kbd>E</kbd> Ability</span> <span><kbd>Esc</kbd> Menu</span></div>
-    <small>On touchscreens use the joystick, swipe to look, and hold the freeze button to hide.</small>`+btn('dismiss','Got it','btn primary')
+    <small>On touchscreens use the joystick, swipe to look, and hold the freeze button to hide.</small>`}`+btn('dismiss','Got it','btn primary')
   }else if(name==='settings'){
     body=header('Settings','dismiss')+`<div class="bar"><h3>Sound effects</h3>${btn('audio',icon(prefs.audio?'volume':'mute')+(prefs.audio?'On':'Off'))}</div>
     <div class="bar"><h3>Graphics</h3>${btn('quality',prefs.quality==='high'?'High':'Low')}</div>
@@ -113,6 +117,7 @@ function dialog(name){
       '<div class="pair">'+btn('how','Controls')+btn('settings','Settings')+'</div>'+(net?micButton():btn('retry','Restart round'))+btn('leave',net?'Leave room':'Main menu','link')
   }
   overlay.innerHTML='<section class="panel">'+body+'</section>'
+  overlay.scrollTop=0
 }
 function dismiss(){
   if(modal==='pause')dialog('')
@@ -179,11 +184,12 @@ document.addEventListener('click',async e=>{
   if(['how','settings','pause'].includes(a))dialog(a)
   if(['dismiss','back'].includes(a))dismiss()
   if(a==='leave')leave()
+  if(a==='recenter')recenter()
   if(a==='confirm')mode==='solo'?solo():connect()
   if(a==='start')net.start()
   if(a==='lobby')net.lobby()
   if(a==='retry')solo()
-  if(a==='advance'){prefs.map=(prefs.map+1)%MAPS.length;save();show('solo')}
+  if(a==='advance'){state=null;prefs.map=(prefs.map+1)%MAPS.length;save();show('solo')}
   if(a==='mic')net?.voice(!voice)
   if(a==='copy'){
     try{await navigator.clipboard.writeText(room.code);notify('Room code copied')}
@@ -208,7 +214,11 @@ document.addEventListener('click',async e=>{
 
 const keys=new Set(),gestures=new Map()
 let stickX=0,stickZ=0,trigger=false
+function recenter(){view.yaw=0;view.pitch=.48}
 function resetInput(){
+  for(const [pointerId,g] of gestures){
+    if(g.element.hasPointerCapture(pointerId))g.element.releasePointerCapture(pointerId)
+  }
   keys.clear();gestures.clear();stickX=stickZ=0;trigger=false
   if($('stick'))$('stick').firstChild.style.transform=''
 }
@@ -220,44 +230,59 @@ window.addEventListener('keydown',e=>{
   }
   if(mode!=='playing'||modal)return
   if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
-  if(e.code==='KeyR'){view.yaw=0;view.pitch=.48}
+  if(e.code==='KeyR')recenter()
   if(e.code==='KeyE'&&!e.repeat)trigger=true
   keys.add(e.code)
 })
 window.addEventListener('keyup',e=>keys.delete(e.code))
-window.addEventListener('blur',()=>{resetInput();if(mode==='playing'&&!modal&&!net)dialog('pause')})
+function suspend(){
+  resetInput()
+  if(mode!=='playing')return
+  if(net)net.input({x:0,z:0,freeze:true,ability:false})
+  else if(!modal)dialog('pause')
+}
+window.addEventListener('blur',suspend)
+window.addEventListener('pagehide',suspend)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
+window.addEventListener('orientationchange',resetInput)
+document.addEventListener('contextmenu',e=>{if(mode==='playing'&&!modal)e.preventDefault()})
 function moveGesture(e){
   const g=gestures.get(e.pointerId)
   if(!g)return
   if(g.id==='world'){
-    view.yaw-=(e.clientX-g.x)*.006
+    view.yaw-=(e.clientX-g.x)*(e.pointerType==='touch'?.009:.006)
     view.pitch=Math.min(1.19,Math.max(.115,view.pitch+(e.clientY-g.y)*.005))
     g.x=e.clientX;g.y=e.clientY
   }else if(g.id==='stick'){
-    const dx=e.clientX-g.x,dz=e.clientY-g.y,d=Math.max(32,Math.hypot(dx,dz))
-    stickX=dx/d;stickZ=dz/d
-    $('stick').firstChild.style.transform='translate('+stickX*32+'px,'+stickZ*32+'px)'
+    const dx=e.clientX-g.x,dz=e.clientY-g.y,d=Math.hypot(dx,dz)
+    const amount=Math.min(1,Math.max(0,(d/g.radius-.12)/.88))
+    stickX=amount*dx/(d||1);stickZ=amount*dz/(d||1)
+    $('stick').firstChild.style.transform='translate('+stickX*g.radius+'px,'+stickZ*g.radius+'px)'
   }
 }
 document.addEventListener('pointerdown',e=>{
   if(mode!=='playing'||modal)return
   const el=e.target.closest('#stick,#freeze,#power,#world')
-  if(!el)return
+  if(!el || e.button!==0 || [...gestures.values()].some(g=>g.id===el.id))return
+  e.preventDefault()
   el.setPointerCapture(e.pointerId)
   const r=el.getBoundingClientRect(),joy=el.id==='stick'
-  gestures.set(e.pointerId,{id:el.id,x:joy?r.left+r.width/2:e.clientX,y:joy?r.top+r.height/2:e.clientY})
+  gestures.set(e.pointerId,{id:el.id,element:el,radius:r.width*.28,x:joy?r.left+r.width/2:e.clientX,y:joy?r.top+r.height/2:e.clientY})
   if(el.id==='power')trigger=true
   moveGesture(e)
 })
 window.addEventListener('pointermove',moveGesture)
 for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(name,e=>{
+  const g=gestures.get(e.pointerId)
+  if(!g)return
+  if(g.id==='power'&&name!=='pointerup')trigger=false
   if(gestures.get(e.pointerId)?.id==='stick'){
     stickX=stickZ=0;$('stick').firstChild.style.transform=''
   }
   gestures.delete(e.pointerId)
 })
 function input(dt){
-  if(modal)return {x:0,z:0,freeze:true,ability:false}
+  if(modal||document.hidden)return {x:0,z:0,freeze:true,ability:false}
   const k=(...names)=>+names.some(n=>keys.has(n))
   view.yaw+=(k('KeyQ')-k('KeyF'))*dt*2.7
   const x=k('KeyD','ArrowRight')-k('KeyA','ArrowLeft')+stickX,z=k('KeyS','ArrowDown')-k('KeyW','ArrowUp')+stickZ

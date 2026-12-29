@@ -15,10 +15,13 @@ export function setupHud(s,p){
     <h3 id="objective"></h3><div class="hearts" id="hearts"></div></div>
     <div class="row timer glass">${icon('clock')} <span id="time"></span></div>
     <canvas class="glass radar" width="480" height="420" id="radar" aria-label="Map"></canvas>
-    <button id="pause" data-act="pause" class="round" title="Pause (Esc)">${icon('pause')}</button>
+    <button id="pause" data-act="pause" class="round" title="Pause (Esc)" aria-label="Pause menu">${icon('pause')}</button>
+    <button id="recenter" data-act="recenter" class="round" title="Recenter camera" aria-label="Recenter camera">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.7" fill="none" stroke="#90abc9" stroke-width="1.4"/><path fill="#63f5d6" d="M12 2 7 12h10Z"/><path fill="white" d="M12 22 7 12h10Z"/></svg>
+    </button>
     <div id="crew" class="glass crew" hidden></div>
     <div id="status" class="status glass" hidden><span id="phrase"></span><div class="track"><div id="meter"></div></div></div>
-    <div id="stick"><div></div></div>
+    <div id="stick" role="group" aria-label="Movement joystick"><div></div></div>
     <div class="actions"><button id="freeze" class="glass"><kbd>Space</kbd> Hold to freeze</button>
     <button id="power" class="glass gold"><kbd>E</kbd>${icon('bolt')}<span id="ability">${TYPES[p.type].ability}</span></button></div>
     <div class="glass hint"><kbd>W A S D</kbd> Move　 <kbd>Drag</kbd> Look　 <kbd>R</kbd> Recenter</div>`
@@ -61,6 +64,7 @@ function radar(s,me,yaw,open){
   }
 }
 export function updateHud(s,p,view,notify){
+  if(last.yaw!==view.yaw)$('recenter').firstElementChild.style.transform='rotate('+view.yaw+'rad)'
   const count=s.cards.filter(c=>c.taken).length,open=count===s.cards.length
   if(last.count!==count){
     $('objective').innerHTML=open?'<span class="aqua">'+icon('exit')+' Get to the exit!</span>':'<span class="gold">'+icon('card')+'</span> Keycards　'+count+' / '+s.cards.length
@@ -101,6 +105,6 @@ export function updateHud(s,p,view,notify){
   if(!last.frozen&&p.frozen)sound('freeze')
   if(!last.active&&p.active)sound('ability')
   if(p.speed>1&&performance.now()>walk&&!p.down){sound('roll');walk=performance.now()+1e3/Math.min(7,p.speed)}
-  last={count,crew,strikes:s.strikes,time:Math.ceil(s.time),down:p.down,chased:p.chased,seen:p.seen,active:p.active,frozen:p.frozen}
+  last={count,crew,strikes:s.strikes,time:Math.ceil(s.time),down:p.down,chased:p.chased,seen:p.seen,active:p.active,frozen:p.frozen,yaw:view.yaw}
   radar(s,p,view.yaw,open)
 }

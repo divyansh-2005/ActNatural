@@ -4,7 +4,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 // Geometry and materials shared across the level. Static parts batch down to
 // two meshes (lit and unlit vertex colors), regardless of the palette size.
 export class Studio {
-  constructor() {
+  constructor(touch=false) {
+    this.touch=touch;
     this.geos = new Map();
     this.lit = new T.MeshPhongMaterial({vertexColors:true, shininess:23,specular:0x17171e});
     this.glow = new T.MeshBasicMaterial({vertexColors:true});
@@ -17,11 +18,14 @@ export class Studio {
   }
   canvas(w,h,draw) {
     const canvas = document.createElement('canvas');
-    canvas.width=w;canvas.height=h;
-    draw(canvas.getContext('2d'),w,h);
+    const scale=this.touch?(w>1024?2/3:w>=512?.5:1):1;
+    canvas.width=w*scale;canvas.height=h*scale;
+    const ctx=canvas.getContext('2d');
+    ctx.scale(scale,scale);
+    draw(ctx,w,h);
     const tex=new T.CanvasTexture(canvas);
     tex.colorSpace=T.SRGBColorSpace;
-    tex.anisotropy=4;
+    tex.anisotropy=this.touch?2:4;
     return tex;
   }
   geometry(key,make) {

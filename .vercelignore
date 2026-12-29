@@ -1,0 +1,8 @@
+node_modules
+checks
+dist
+tests
+*.log
+*.dat
+*.wav
+*.cmd

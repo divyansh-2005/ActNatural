@@ -22,7 +22,7 @@ export class Network {
     let ws
     try {
       if (!this.url && !/^https?:$/.test(location.protocol)) throw new Error()
-      ws = new WebSocket(this.url || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws')
+      ws = new WebSocket(this.url || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/ws')
     } catch {
       return this.handlers.onError?.('Launch the game through the local server to play with friends.')
     }

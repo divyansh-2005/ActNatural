@@ -5,7 +5,6 @@ import { room, textMap } from './art/level.js';
 import { MAPS } from './maps.js';
 import { rayDistance } from './game.js';
 
-const samples=72;
 // Move character meshes toward authoritative positions without mutating
 // the simulation. Snap to large discontinuities (respawn, spectator switch).
 function place(a,p,dt) {
@@ -16,7 +15,7 @@ function place(a,p,dt) {
   a.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(a.placed?1-Math.exp(-19*dt):1);
   a.placed=true;
 }
-function sight(scene) {
+function sight(scene,samples) {
   const geo=new T.BufferGeometry();
   const pos=new T.BufferAttribute(new Float32Array(3*(samples+2)),3);
   const index=[];
@@ -64,11 +63,12 @@ function pickup(s,scene) {
 export class World {
   constructor(canvas) {
     this.canvas=canvas;
-    this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+    this.touch=window.matchMedia('(pointer: coarse)').matches;
+    this.renderer=new T.WebGLRenderer({canvas,antialias:!this.touch,alpha:false,powerPreference:'high-performance'});
     this.renderer.shadowMap.type=T.PCFSoftShadowMap;
     this.camera=new T.PerspectiveCamera(54,1,.055,100);
     this.clock=0;
-    this.studio=new Studio();
+    this.studio=new Studio(this.touch);
     this.focus=new T.Vector3();
     this.ray=new T.Ray();this.box=new T.Box3();this.hit=new T.Vector3();
   }
@@ -76,6 +76,22 @@ export class World {
     if(!this.scene)return;
     this.light.shadow.dispose();
     this.studio.recycle(this.scene);
+    this.heroes=null;
+    this.guards=this.players=this.cards=this.motes=null;
+  }
+  castMenu(type) {
+    // Keep the showroom, textures and unchanged characters on the GPU as
+    // the player browses the roster.
+    const members=[type,type==='sofa'?'chair':'sofa',type==='lamp'?'mirror':'lamp'];
+    const previous=this.heroes||[];
+    for(const g of previous)if(!members.includes(g.type))this.studio.recycle(g.root);
+    this.heroes=members.map(name=>previous.find(g=>g.type===name)||actor(this.studio,this.scene,name,true));
+    const [hero,sofa,lamp]=this.heroes;
+    hero.root.position.set(.03,.065,.63);
+    sofa.root.position.set(-1.441,.067,-.603);
+    lamp.root.position.set(1.48,.067,-.462);
+    sofa.root.rotation.y=.424;lamp.root.rotation.y=-.379;
+    hero.root.rotation.y=-.212;
   }
   build(menu,state,view) {
     this.clear();
@@ -91,7 +107,7 @@ export class World {
     const bounds=menu?6:23;
     Object.assign(key.shadow.camera,{left:-bounds,right:bounds,top:bounds,bottom:-bounds,near:.1,far:88});
     key.shadow.camera.updateProjectionMatrix();
-    key.shadow.mapSize.set(1536,1536);
+    key.shadow.mapSize.setScalar(this.touch?768:1536);
     key.shadow.bias=-.00031;key.shadow.normalBias=.026;
     scene.add(key,key.target);
     const fill=new T.DirectionalLight(0x9de8ff,menu?2.17:1);
@@ -99,16 +115,7 @@ export class World {
     const {cover,exit}=room(s,scene,map,index,menu);
     this.cover=cover;this.exit=exit;
     if(menu) {
-      this.heroType=view.type||'chair';
-      const left=this.heroType==='sofa'?'chair':'sofa';
-      const right=this.heroType==='lamp'?'mirror':'lamp';
-      this.heroes=[this.heroType,left,right].map(type=>actor(s,scene,type,true));
-      const [hero,sofa,lamp]=this.heroes;
-      hero.root.position.set(.03,.065,.63);
-      sofa.root.position.set(-1.441,.067,-.603);
-      lamp.root.position.set(1.48,.067,-.462);
-      sofa.root.rotation.y=.424;lamp.root.rotation.y=-.379;
-      hero.root.rotation.y=-.212;
+      this.castMenu(view.type||'chair');
       const warm=new T.PointLight(0xff9f4f,22,6);
       warm.position.set(-2.342,2.733,-1.082);scene.add(warm);
       const rim=new T.PointLight(0x80eaff,25,7);
@@ -126,7 +133,7 @@ export class World {
         const g=actor(s,scene,'guard');
         const icon=label(s,g.root,'!','#ff6737',1.45);icon.position.y=2.987;
         const stun=label(s,g.root,'Z z z','#85f6ff',1.46);stun.position.y=2.987;
-        return {...g,icon,stun,sight:sight(scene)};
+        return {...g,icon,stun,sight:sight(scene,this.touch?48:72)};
       });
       this.cards=state.cards.map(()=>pickup(s,scene));
       this.door=label(s,exit,'LOCKED','#ffc548',2.57);this.door.position.set(0,2.186,.43);
@@ -135,12 +142,15 @@ export class World {
   }
   menu(t,w,h) {
     const cam=this.camera,aspect=w/h;
-    cam.fov=36;
-    const offset=aspect>1.16?.175:aspect>.86?.095:0;
-    cam.setViewOffset(w,h,-w*offset,aspect<.86?h*.158:0,w,h);
-    const dist=Math.max(5.98,9.81/aspect);
+    // On phones keep the trio between the title and the buttons. Widen the
+    // lens instead of moving behind the showroom wall or into distant fog.
+    const portrait=aspect<=1;
+    const dist=portrait?5.98:Math.max(5.98,9.81/aspect);
+    cam.fov=portrait?T.MathUtils.radToDeg(2*Math.atan(Math.max(.79,.41/aspect))):36;
+    const offset=aspect>1.16?.175:portrait?0:.095;
+    cam.setViewOffset(w,h,-w*offset,portrait?h*.07:0,w,h);
     cam.position.set(.24*Math.sin(t*.395),2.245+.048*Math.sin(t*.552),dist);
-    cam.lookAt(-.044,1.241,0);
+    cam.lookAt(portrait?-.121:-.044,1.241,0);
     this.heroes.forEach((g,i)=>g.pose(t+i*1.117,i===0?.73:.45,false,false));
     this.heroes[0].root.rotation.y=-.205+.137*Math.sin(t*.785);
     this.motes.rotation.y=t*.045;
@@ -148,15 +158,16 @@ export class World {
   }
   play(state,id,t,dt,view) {
     const cam=this.camera,s=this.studio,scene=this.scene;
-    cam.fov=56;cam.clearViewOffset();
+    const narrow=T.MathUtils.clamp((1-cam.aspect)*1.85,0,1);
+    cam.fov=56+20*narrow;cam.clearViewOffset();
     const follow=state.players.find(p=>p.id===id&&!p.escaped)||state.players.find(p=>!p.escaped)||state.players[0];
     if(!follow)return;
-    const yaw=view.yaw||0,pitch=T.MathUtils.clamp(view.pitch??.45,.115,1.19);
+    const yaw=view.yaw||0,pitch=T.MathUtils.clamp((view.pitch??.45)+.17*narrow,.115,1.19);
     const aim=new T.Vector3(follow.x,1.181,follow.z);
     if(this.newLevel||aim.distanceTo(this.focus)>5)this.focus.copy(aim);
     this.newLevel=false;
     this.focus.lerp(aim,1-Math.exp(-19*dt));
-    const r=6.37,dx=Math.sin(yaw),dz=Math.cos(yaw);
+    const r=6.37+1.65*narrow,dx=Math.sin(yaw),dz=Math.cos(yaw);
     cam.position.set(dx*r*Math.cos(pitch),r*Math.sin(pitch),dz*r*Math.cos(pitch)).add(this.focus);
     cam.lookAt(this.focus.x-dx*1.32,this.focus.y,this.focus.z-dz*1.32);
     this.light.position.copy(this.focus).add(new T.Vector3(-12,26,8));
@@ -217,15 +228,25 @@ export class World {
     const key=menu?'menu'+(view.type||'chair'):state.map+':'+state.guards.length;
     const w=this.canvas.clientWidth||innerWidth,h=this.canvas.clientHeight||innerHeight;
     const low=view.quality==='low';
-    const ratio=low?.77:Math.min(window.devicePixelRatio||1,1.65,Math.sqrt(2350000/(w*h)));
-    const size=w+'x'+h+'x'+ratio;
+    const dpr=window.devicePixelRatio||1;
+    const ratio=this.touch
+      ?Math.min(dpr,low?1:1.5,Math.sqrt((low?420000:820000)/(w*h)))
+      :low?.77:Math.min(dpr,1.65,Math.sqrt(2350000/(w*h)));
+    const size=w+'x'+h+'x'+ratio+'x'+low;
+    this.clock+=Math.min(.1,dt||0);
+    // Save battery on idle menus. Never throttle gameplay or orientation changes.
+    if(this.touch&&menu&&this.key===key&&this.size===size&&this.clock-this.lastPaint<.032)return;
+    this.lastPaint=this.clock;
     if(size!==this.size) {
       this.renderer.setPixelRatio(ratio);this.renderer.setSize(w,h,false);
       this.renderer.shadowMap.enabled=!low;
       this.size=size;
     }
-    if(this.key!==key){this.build(menu,state,view);this.key=key;}
-    this.clock+=Math.min(.1,dt||0);
+    if(this.key!==key){
+      if(menu&&this.heroes)this.castMenu(view.type||'chair');
+      else this.build(menu,state,view);
+      this.key=key;
+    }
     this.camera.aspect=w/h;
     if(menu)this.menu(this.clock,w,h);
     else this.play(state,localId,this.clock,Math.max(.001,dt),view);

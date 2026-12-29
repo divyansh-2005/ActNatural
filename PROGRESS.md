@@ -17,6 +17,12 @@ Updated 2026-12-29. Release 1.0.0. The main agent integrated the work of three s
 3. Double-click Play Act Natural.cmd to launch on Windows. See README.md for setup. Build the self-contained solo edition with npm run build. The generated dist/Act Natural.html passed Chrome offline controls and pause tests. Generated files stay out of Git.
 4. Repository target is https://github.com/divyansh-2005/ActNatural on main. Check git status and git log before editing. Rerun the tests and rebuild the solo HTML after changes.
 
+## Phone and online release
+
+- The initial source release was pushed to main at 15d5919. The next release adds phone controls, portrait framing and a compact landscape interface. Run node tests/mobile.mjs for touch emulation in Chrome. A real Safari or Android device has not been tested.
+- The Vercel project is act-natural. The deployment uses vercel.json, the dist/index.html bundle and api/ws.js. The hosted room server is ephemeral, with a 300-second connection cap. For longer co-op sessions use the local server. Phone players on the same Wi-Fi can open the LAN address printed by the launcher.
+- Both tests/browser.mjs and tests/mobile.mjs accept a live HTTPS URL as the first argument. No Vercel credentials or local project links belong in this repository.
+
 ## Game rules
 
 WASD movement relative to camera. Drag to look, R to recenter, hold Space to freeze before alert fills, E to activate an ability. Break line of sight during a chase. Collect all three cards and reach the north exit. Teammates can rescue each other by touch. All players must escape before time or team lives run out.

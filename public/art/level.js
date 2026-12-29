@@ -9,7 +9,10 @@ const themes=[
 const warm='!#ffdd9e',navy='#162238',white='#eaf4f5',gold='#ec9850',sides=[-1,1];
 export function textMap(s,text,tint='#ffd985',bg='#122542'){
   return s.canvas(512,128,(c,w,h)=>{
-    c.fillStyle=bg;c.beginPath();c.roundRect(0,0,w,h,16);c.fill();
+    c.fillStyle=bg;c.beginPath();
+    if(c.roundRect)c.roundRect(0,0,w,h,16);
+    else c.rect(0,0,w,h);
+    c.fill();
     c.font='900 72px Arial';c.fillStyle=tint;c.textAlign='center';c.textBaseline='middle';
     c.fillText(text,w/2,h/2+3,w-48);
   });
@@ -44,6 +47,15 @@ export function room(s,scene,map,index,menu) {
  });
  const ground=new T.Mesh(new T.PlaneGeometry(W,D),new T.MeshLambertMaterial({map:floor}));
  ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+ if(!menu){
+   // A shallow foundation keeps the play boundary clear when the camera
+   // cuts through an exterior wall, especially below the phone thumbstick.
+   const foundation=G(scene);
+   B(foundation,navy,0,-.704,0,W+.54,1.36,D+.54);
+   B(foundation,trim,0,-.133,0,W+.578,.169,D+.578);
+   B(foundation,accent,0,-.254,0,W+.592,.053,D+.592);
+   s.batch(foundation,false);
+ }
  const cover=[];
  for(let i=0;i<4;i++){
    const w=i%2?D:W,d=i%2?W:D,wall=G(scene);

@@ -37,8 +37,8 @@ try{
   await act(p,'how');await shot(p,'help');await act(p,'dismiss')
   await act(p,'leave')
   console.log('Solo controls and pause passed')
-  if(!process.argv[2]){
-    const q=await start('q')
+  if(!process.argv[2] || process.argv[2].startsWith('https://')){
+    const q=await start('q',process.argv[2]||url)
     await act(p,'friends');await act(p,'host');await act(p,'confirm')
     const code=await p.locator('[data-act=copy] h2').innerText()
     await act(q,'friends');await act(q,'join');await q.fill('#code',code);await act(q,'confirm')

@@ -1,6 +1,7 @@
 node_modules/
 checks/
 dist/
+.vercel/
 .env
 .env.*
 *.log

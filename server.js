@@ -108,7 +108,7 @@ export function createGameServer(engine = { createGame, stepGame, removePlayer }
   const rooms = new Map()
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16384, perMessageDeflate: false })
   server.on('upgrade', (req, socket, head) => {
-    if (req.url !== '/ws' || wss.clients.size >= 192) return socket.destroy()
+    if (!['/ws','/api/ws'].includes(req.url.split('?')[0]) || wss.clients.size >= 192) return socket.destroy()
     // Allow same-host browsers and direct connections from non-browser clients.
     const origin = req.headers.origin
     if (origin && origin !== 'http://' + req.headers.host && origin !== 'https://' + req.headers.host) {

@@ -44,6 +44,13 @@ The server listens on port 4173 on all interfaces. Use it on a trusted network. 
 
 - `npm test` runs the simulation and WebSocket tests, including full routes through all five levels.
 - `npm run browser` runs a Chrome smoke test for solo and two-player controls, using Playwright Core. Set `CHROME_PATH` if Chrome is outside its standard Windows location. Captures go in the ignored `checks/` directory.
+- `node tests/mobile.mjs` checks touch controls in portrait and landscape with Android and iPhone screen sizes in Chrome. Pass an HTTPS deployment URL to run the same checks online.
+
+## Vercel
+
+The root deployment builds the self-contained game in `dist/index.html`. Online rooms use the Node.js WebSocket endpoint in `api/ws.js` with a 300-second connection limit. These short sessions keep room state in memory. Friends routed to a different server instance may need to retry. For longer matches, the LAN server has no fixed session time limit. Solo rounds run locally in the browser.
+
+Run `node tests/browser.mjs https://YOUR-DEPLOYMENT` to check both the public game and a two-browser session.
 
 ## Implementation
 
