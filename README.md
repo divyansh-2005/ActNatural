@@ -1,0 +1,50 @@
+# Act Natural!
+
+Sneak a living office chair, sofa, lamp, dustbin, shopping cart or mirror past the night shift. Grab three gold keycards, outsmart the guards and get everyone out through the green door.
+
+## Play
+
+Use a current WebGL 2 browser such as Chrome or Edge. The Windows launcher requires Node.js 22 or later. Double-click **Play Act Natural.cmd**. On a fresh checkout it installs the game dependencies, starts the local server and opens the game. Keep the window open until the session ends.
+
+On other platforms or for development, run these commands from the repository root.
+
+```sh
+npm ci
+npm start
+```
+
+Open [the local game](http://localhost:4173/). For offline solo play, run `npm run build` after a full `npm ci`. Open the resulting `dist/Act Natural.html` directly in a browser. The file includes the rendering engine, fonts and game assets.
+
+## Controls
+
+| Action | Keyboard and mouse | Touch |
+|---|---|---|
+| Move | WASD or arrows | Left joystick |
+| Look around | Drag, or turn with Q and F | Swipe the scene |
+| Recenter camera | R | Turn by swiping |
+| Disguise | Hold Space | Hold Freeze |
+| Special ability | E | Tap the lightning button |
+| Menu | Esc | Pause button |
+
+Guards notice movement inside their vision cones. Freeze before the alert meter fills. Matching floor markings let you stop instantly. During a chase, dodge behind cover and freeze out of sight. The white arrow on the map shows your position and camera direction. Collect all three gold diamonds to unlock the exit at the top of the map.
+
+Each character has one power. The chair sprints, the sofa knocks guards out, the lamp blinds guards nearby, the dustbin turns invisible, the cart boosts the whole team and the mirror stuns guards who see it. Watch the cooldown in the lower right.
+
+Try all five locations on Easy, Normal or Hard. Earn 300 points per card, 500 per escaped player and a point per remaining second on victory. Each lost life costs 100 points. Personal solo scores and preferences are stored in the browser.
+
+## Co-op
+
+1. Start one server on a trusted local network. Choose **Multiplayer → Create a room** and share the printed LAN address and five-character code.
+2. Friends open that same address in their browsers, select **Join with code** and enter the code. Up to six players can join. If multiple network adapters are listed, use the address on your shared network.
+3. The host starts the game. Walk up to a caught friend within eight seconds to save a life. Everyone must escape. Opening the menu keeps the match running. The host can return everyone to the lobby for a rematch.
+
+The server listens on port 4173 on all interfaces. Use it on a trusted network. The launcher does not provide public matchmaking, HTTPS or a voice relay. Optional proximity voice uses peer-to-peer WebRTC, microphone consent and a secure browser context. Browsers typically permit microphones on localhost and HTTPS and block them on plain HTTP LAN addresses.
+
+## Tests
+
+- `npm test` runs the simulation and WebSocket tests, including full routes through all five levels.
+- `npm run browser` runs a Chrome smoke test for solo and two-player controls, using Playwright Core. Set `CHROME_PATH` if Chrome is outside its standard Windows location. Captures go in the ignored `checks/` directory.
+
+## Implementation
+
+The server and offline game share the simulation in `public/game.js` and static level data in `public/maps.js`. Three.js renders procedural models and environments. The room server uses ws. Lilita One and Nunito Sans are distributed with their font licenses in `public/`. Short sound effects are generated with the Web Audio API.

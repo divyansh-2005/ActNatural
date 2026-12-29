@@ -1,0 +1,10 @@
+node_modules/
+checks/
+dist/
+.env
+.env.*
+*.log
+*.dat
+*.wav
+.DS_Store
+Thumbs.db

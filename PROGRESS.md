@@ -1,0 +1,22 @@
+# Act Natural! — development handoff
+
+Updated 2026-12-29. Release 1.0.0. The main agent integrated the work of three specialists into a complete 3D furniture stealth game.
+
+## Current checkpoint
+
+- Node 22 and npm are installed. Dependencies installed locally. Use npm.cmd on Windows if script execution is disabled. Browser JS uses native ES modules and a Three.js import map. No cloud backend or external accounts.
+- Gameplay agent completed public/game.js and public/maps.js. Five maps, three difficulty settings, six furniture types, three collectible keycards, guards, cover, abilities, rescue, exit, scoring and end states. Automated play completed all five normal maps. See tests/game.test.js.
+- Multiplayer agent completed server.js and public/network.js. Authoritative 60 Hz simulation, 20 Hz snapshots, LAN rooms for 2–6 players, lobby, rematch, host migration, optional proximity voice on localhost or HTTPS. Four suites passed, two WebSocket clients completed a full Easy round. See tests/network.test.js.
+- World agent built public/world.js and public/art/*.js. Chrome render checks covered the menu, all six hero models and all five levels. Camera cutaways and multiplayer interpolation are complete.
+- Orchestrator completed public/main.js, index.html, style.css, icons.js, hud.js and effects.js. Menus, settings, keyboard, mouse, touch, scoring, local records, replay, lobby and network integration are complete. Fonts and licenses are in public. Short gameplay effects use Web Audio. Background music was unavailable for packaging.
+
+## Verification and resuming
+
+1. All 21 simulation and network tests passed. Run npm test to repeat. Full gameplay routes and multiplayer rematches have automated coverage.
+2. The Chrome integration test passed for solo controls, pause, help, a two-client room and multiplayer movement. Run npm run browser to repeat. The in-browser checks used one computer. Testing on separate physical devices and real microphones remains unverified.
+3. Double-click Play Act Natural.cmd to launch on Windows. See README.md for setup. Build the self-contained solo edition with npm run build. The generated dist/Act Natural.html passed Chrome offline controls and pause tests. Generated files stay out of Git.
+4. Repository target is https://github.com/divyansh-2005/ActNatural on main. Check git status and git log before editing. Rerun the tests and rebuild the solo HTML after changes.
+
+## Game rules
+
+WASD movement relative to camera. Drag to look, R to recenter, hold Space to freeze before alert fills, E to activate an ability. Break line of sight during a chase. Collect all three cards and reach the north exit. Teammates can rescue each other by touch. All players must escape before time or team lives run out.
