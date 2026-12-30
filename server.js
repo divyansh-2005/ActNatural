@@ -188,17 +188,6 @@ export function createGameServer(engine = { createGame, stepGame, removePlayer }
           roster(room)
         }
         break
-      case 'signal': {
-        const other = room.members.get(msg.to)
-        if (!ws.player.voice || !other?.player.voice || other === ws) return
-        if (['answer', 'offer'].includes(msg.description?.type) && typeof msg.description.sdp === 'string') {
-          send(other, { op: 'signal', from: ws.id,
-            description: { type: msg.description.type, sdp: msg.description.sdp } })
-        } else if (typeof msg.candidate?.candidate === 'string') {
-          send(other, { op: 'signal', from: ws.id, candidate: msg.candidate })
-        }
-        break
-      }
     }
   }
 
@@ -211,11 +200,19 @@ export function createGameServer(engine = { createGame, stepGame, removePlayer }
     let tokens = 150
     let last = performance.now()
     ws.on('message', (data, binary) => {
-      if (binary) return ws.close(1003, 'Text only')
       const now = performance.now()
       tokens = Math.min(150, tokens + (now - last) * 0.075) - 1
       last = now
       if (tokens < 0) return ws.close(1008, 'Too many requests')
+      if (binary) {
+        if (!ws.player?.voice || data.length !== 640) return
+        const frame = Buffer.concat([Buffer.from(ws.id,'ascii'),data])
+        for(const peer of ws.room.members.values()) {
+          if(peer !== ws && peer.player.voice && peer.readyState===WebSocket.OPEN && peer.bufferedAmount<32768)
+            peer.send(frame)
+        }
+        return
+      }
       let msg
       try { msg = JSON.parse(data.toString()) }
       catch { return ws.close(1007, 'Invalid JSON') }

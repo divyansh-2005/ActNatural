@@ -19,6 +19,10 @@ Updated 2026-12-29. Release 1.0.0. The main agent integrated the work of three s
 
 ## Phone and online release
 
+Latest changes require landscape during phone gameplay. Portrait menus remain available. On browsers that cannot lock orientation a rotate prompt pauses solo play. Touch camera sensitivity defaults to 45% and a progressive joystick filters small accidental movements. Voice now runs through the room WebSocket with explicit opt-in, replacing direct WebRTC connections. Both users must join voice on HTTPS or localhost. Run node tests/voice.mjs with the production URL to check non-silent simulated audio in both directions and microphone shutdown.
+
+Production is live at https://act-natural-tau.vercel.app/ starting with commit 5c07a12. Both solo and two-player browser sessions passed against the public URL. The live touch test passed portrait and landscape at 320×568, 360×740 and 390×844 using Chrome emulation. Further testing of the offline bundle showed occasional missed taps after a multi-touch gesture. The compass now responds on pointer down and the test waits for the compass before comparing the minimap arrow. The public deployment was made with the Vercel CLI. Future pushes are not configured for automatic deployment.
+
 - The initial source release was pushed to main at 15d5919. The next release adds phone controls, portrait framing and a compact landscape interface. Run node tests/mobile.mjs for touch emulation in Chrome. A real Safari or Android device has not been tested.
 - The Vercel project is act-natural. The deployment uses vercel.json, the dist/index.html bundle and api/ws.js. The hosted room server is ephemeral, with a 300-second connection cap. For longer co-op sessions use the local server. Phone players on the same Wi-Fi can open the LAN address printed by the launcher.
 - Both tests/browser.mjs and tests/mobile.mjs accept a live HTTPS URL as the first argument. No Vercel credentials or local project links belong in this repository.

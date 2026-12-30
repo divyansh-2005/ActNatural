@@ -39,6 +39,9 @@ kbd{font:14px Nunito;border-radius:6px;border:1px solid #94aacf;box-shadow:0 2px
 @media(max-width:490px){.timer{top:108px;left:14px;transform:none}.crew{top:163px}.actions{flex-direction:column}.status{bottom:24%}.instructions{font-size:14px}.panel{padding:16px}.pair{flex-wrap:wrap}.home{width:87vw}.home .btn{min-height:55px}.menu{gap:18px}}
 @media(max-height:460px){.home{width:64vh}.logo{margin-bottom:7%}.menu{width:90%}.home .btn{min-height:38px;font-size:16px}.radar{width:108px}#pause{top:14px;right:130px}#stick{scale:.72;transform-origin:bottom left}.hint{display:none}.status{bottom:21%}}
 #recenter{display:none}
+#rotate{position:fixed;inset:0;display:grid;place-items:center;background:#091831ef;padding:14px;z-index:4}
+#liveMic{position:fixed;top:calc(var(--top,20px) + 52px);left:50%;transform:translateX(-50%);background:#123d3c;color:#68ffce;border:1px solid #68ffce;padding:6px 12px;border-radius:20px;font-size:13px}
+#sensitivity{accent-color:var(--aqua);padding:4px;touch-action:pan-y}
 /* Leave the middle third of a portrait screen for the showroom cast. */
 @media(max-aspect-ratio:1/1){
   .home{inset:0;transform:none;width:100%;pointer-events:none}

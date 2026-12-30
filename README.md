@@ -1,5 +1,7 @@
 # Act Natural!
 
+**[Play on desktop or phone](https://act-natural-tau.vercel.app/)**
+
 Sneak a living office chair, sofa, lamp, dustbin, shopping cart or mirror past the night shift. Grab three gold keycards, outsmart the guards and get everyone out through the green door.
 
 ## Play
@@ -17,11 +19,13 @@ Open [the local game](http://localhost:4173/). For offline solo play, run `npm r
 
 ## Controls
 
+On phones, turn the screen sideways to play. The game requests landscape mode where supported. Otherwise rotate the phone and disable rotation lock if needed. The touch camera defaults to 45% sensitivity. Adjust it in Settings. Short joystick movements walk slowly and a full push runs.
+
 | Action | Keyboard and mouse | Touch |
 |---|---|---|
 | Move | WASD or arrows | Left joystick |
 | Look around | Drag, or turn with Q and F | Swipe the scene |
-| Recenter camera | R | Turn by swiping |
+| Recenter camera | R | Tap the compass |
 | Disguise | Hold Space | Hold Freeze |
 | Special ability | E | Tap the lightning button |
 | Menu | Esc | Pause button |
@@ -38,13 +42,14 @@ Try all five locations on Easy, Normal or Hard. Earn 300 points per card, 500 pe
 2. Friends open that same address in their browsers, select **Join with code** and enter the code. Up to six players can join. If multiple network adapters are listed, use the address on your shared network.
 3. The host starts the game. Walk up to a caught friend within eight seconds to save a life. Everyone must escape. Opening the menu keeps the match running. The host can return everyone to the lobby for a rematch.
 
-The server listens on port 4173 on all interfaces. Use it on a trusted network. The launcher does not provide public matchmaking, HTTPS or a voice relay. Optional proximity voice uses peer-to-peer WebRTC, microphone consent and a secure browser context. Browsers typically permit microphones on localhost and HTTPS and block them on plain HTTP LAN addresses.
+The server listens on port 4173 on all interfaces. Use it on a trusted network. For voice chat, open the public HTTPS game link or localhost. Each participant selects **Join voice** in the lobby or room menu and grants microphone permission. The server forwards compressed live audio to other opted-in players in the room without recording it. Distant players sound quieter. Tap **Mic on** to leave voice. Plain HTTP LAN addresses usually cannot access the microphone.
 
 ## Tests
 
 - `npm test` runs the simulation and WebSocket tests, including full routes through all five levels.
 - `npm run browser` runs a Chrome smoke test for solo and two-player controls, using Playwright Core. Set `CHROME_PATH` if Chrome is outside its standard Windows location. Captures go in the ignored `checks/` directory.
 - `node tests/mobile.mjs` checks touch controls in portrait and landscape with Android and iPhone screen sizes in Chrome. Pass an HTTPS deployment URL to run the same checks online.
+- `node tests/voice.mjs` uses simulated microphones to check two-way audio in the lobby, during play and after leaving voice. It also accepts a deployment URL.
 
 ## Vercel
 

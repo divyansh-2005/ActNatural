@@ -9,7 +9,16 @@ import { setupHud,updateHud,fmt,esc } from './hud.js'
 const $=id=>document.getElementById(id)
 const ui=$('ui'),overlay=$('overlay'),canvas=$('world'),tools=$('tools')
 const mobile=()=>matchMedia('(pointer:coarse), (max-width:820px)').matches
-const defaults={name:'',type:'chair',map:0,difficulty:'normal',quality:mobile()?'low':'high',audio:true,bests:{}}
+const defaults={name:'',type:'chair',map:0,difficulty:'normal',quality:mobile()?'low':'high',audio:true,bests:{},sensitivity:45}
+const phone=()=>matchMedia('(pointer:coarse)').matches&&Math.min(innerWidth,innerHeight)<650
+const rotateNeeded=()=>mode==='playing'&&phone()&&innerHeight>innerWidth
+async function landscape(){
+  if(!phone())return
+  try{
+    if(!document.fullscreenElement && document.fullscreenEnabled)await document.documentElement.requestFullscreen({navigationUI:'hide'})
+    await screen.orientation?.lock?.('landscape')
+  }catch{} // Safari and embedded browsers require physical rotation.
+}
 let prefs={...defaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('act-natural-v1')))}catch{}
 const save=()=>{try{localStorage.setItem('act-natural-v1',JSON.stringify(prefs))}catch{}}
@@ -78,6 +87,7 @@ function show(next){
     <div class="bar"><h3>${MAPS[room.map].name}</h3><span class="kicker">${room.difficulty}</span></div>
     <div class="pick">${room.players.map(p=>`<div class="row">${portrait(p.type)} ${esc(p.name)} ${p.id===id?'(you)':''} ${p.voice?icon('mic'):''}<small style="margin-left:auto">${p.id===room.hostId?'Host':TYPES[p.type].name}</small></div>`).join('')}</div>
     <small class="center">${host?'Share the address and room code with friends.':'Waiting for the host to start…'}</small>
+    <small class="center">Both players must join voice to talk. The room server relays live mic audio to joined players without saving it.</small>
     <div class="pair">${micButton()}${host?btn('start',room.players.length<2?'Need 2 players':'Start escape','btn primary',room.players.length<2?'disabled':''):btn('leave','Leave room')}</div>`
   }else if(mode==='result'){
     const won=state.phase==='won',ishost=net&&net.hostId===id
@@ -93,7 +103,7 @@ function show(next){
   ui.innerHTML='<section class="panel">'+body+'</section>'
   ui.scrollTop=scroll
 }
-function micButton(){return btn('mic',icon('mic')+(voice?'Mic on':'Mic off'),'btn')}
+function micButton(){return btn('mic',icon('mic')+(voice?'Leave voice':'Join voice'),voice?'btn aqua':'btn')}
 function dialog(name){
   modal=name
   overlay.hidden=!name
@@ -111,10 +121,12 @@ function dialog(name){
   }else if(name==='settings'){
     body=header('Settings','dismiss')+`<div class="bar"><h3>Sound effects</h3>${btn('audio',icon(prefs.audio?'volume':'mute')+(prefs.audio?'On':'Off'))}</div>
     <div class="bar"><h3>Graphics</h3>${btn('quality',prefs.quality==='high'?'High':'Low')}</div>
+    <label class="bar" for="sensitivity"><h3>Look sensitivity</h3><span id="amount">${prefs.sensitivity}%</span></label>
+    <input id="sensitivity" type="range" min="15" max="100" step="5" value="${prefs.sensitivity}">
     <small>Low reduces resolution and turns off shadows for smoother play.</small>`+btn('dismiss','Done','btn primary')
   }else if(name==='pause'){
     body=header(net?'Room menu':'Paused','dismiss')+(net?'<small>The match continues. Stay hidden!</small>':'')+btn('dismiss',icon('play')+'Resume','btn primary')+
-      '<div class="pair">'+btn('how','Controls')+btn('settings','Settings')+'</div>'+(net?micButton():btn('retry','Restart round'))+btn('leave',net?'Leave room':'Main menu','link')
+      '<div class="pair">'+btn('how','Controls')+btn('settings','Settings')+'</div>'+(net?micButton()+'<small>Join to send live mic audio through the server to other voice participants in your room.</small>':btn('retry','Restart round'))+btn('leave',net?'Leave room':'Main menu','link')
   }
   overlay.innerHTML='<section class="panel">'+body+'</section>'
   overlay.scrollTop=0
@@ -129,6 +141,7 @@ function dismiss(){
   }
 }
 function leave(){
+  try{screen.orientation?.unlock?.()}catch{}
   net?.close();net=room=state=null;code='';voice=false;id=null
   dialog('');show('home')
 }
@@ -144,7 +157,8 @@ function connect(){
     },
     onClose:reason=>{leave();notify(reason)},
     onError:notify,
-    onVoice:enabled=>{voice=enabled;if(mode==='lobby')show('lobby');if(modal==='pause')dialog('pause')}
+    onVoice:enabled=>{voice=enabled;if(mode==='lobby')show('lobby');if(modal==='pause')dialog('pause')
+      if(enabled)notify('Mic on · Friends must join voice too')}
   })
   if(mode==='host')net.host({...prefs,name})
   else net.join({name,type:prefs.type,code:code.toUpperCase()})
@@ -173,6 +187,7 @@ function finish(){
   dialog('');notify('');show('result')
 }
 document.addEventListener('input',e=>{
+  if(e.target.id==='sensitivity'){prefs.sensitivity=Number(e.target.value);$('amount').textContent=prefs.sensitivity+'%';save()}
   if(e.target.id==='name'){prefs.name=e.target.value;save()}
   if(e.target.id==='code')code=e.target.value.trim()
 })
@@ -180,6 +195,7 @@ document.addEventListener('click',async e=>{
   const a=e.target.closest('button')?.dataset.act
   if(!a)return
   audioOn(prefs.audio);sound('click')
+  if(a==='confirm'||a==='start'||a==='retry'||a==='rotate')landscape()
   if(['friends','solo','host','join'].includes(a))show(a)
   if(['how','settings','pause'].includes(a))dialog(a)
   if(['dismiss','back'].includes(a))dismiss()
@@ -190,7 +206,13 @@ document.addEventListener('click',async e=>{
   if(a==='lobby')net.lobby()
   if(a==='retry')solo()
   if(a==='advance'){state=null;prefs.map=(prefs.map+1)%MAPS.length;save();show('solo')}
-  if(a==='mic')net?.voice(!voice)
+  if(a==='mic'){
+    const button=e.target.closest('button')
+    if(!voice){button.textContent='Connecting…';button.disabled=true}
+    await net?.voice(!voice)
+    button.disabled=false
+    if(button.isConnected)button.innerHTML=icon('mic')+(voice?'Leave voice':'Join voice')
+  }
   if(a==='copy'){
     try{await navigator.clipboard.writeText(room.code);notify('Room code copied')}
     catch{notify('Room code  '+room.code)}
@@ -250,18 +272,25 @@ function moveGesture(e){
   const g=gestures.get(e.pointerId)
   if(!g)return
   if(g.id==='world'){
-    view.yaw-=(e.clientX-g.x)*(e.pointerType==='touch'?.009:.006)
-    view.pitch=Math.min(1.19,Math.max(.115,view.pitch+(e.clientY-g.y)*.005))
+    const factor=e.pointerType==='touch'?prefs.sensitivity/100:prefs.sensitivity/45
+    view.yaw-=(e.clientX-g.x)*(e.pointerType==='touch'?.009:.006)*factor
+    view.pitch=Math.min(1.19,Math.max(.115,view.pitch+(e.clientY-g.y)*.005*factor))
     g.x=e.clientX;g.y=e.clientY
   }else if(g.id==='stick'){
     const dx=e.clientX-g.x,dz=e.clientY-g.y,d=Math.hypot(dx,dz)
-    const amount=Math.min(1,Math.max(0,(d/g.radius-.12)/.88))
+    const amount=Math.min(1,Math.max(0,(d/g.radius-.2)/1.08))**1.5
     stickX=amount*dx/(d||1);stickZ=amount*dz/(d||1)
-    $('stick').firstChild.style.transform='translate('+stickX*g.radius+'px,'+stickZ*g.radius+'px)'
+    const travel=Math.min(1,g.radius/(d||1))
+    $('stick').firstChild.style.transform='translate('+dx*travel+'px,'+dz*travel+'px)'
   }
 }
 document.addEventListener('pointerdown',e=>{
   if(mode!=='playing'||modal)return
+  // A multi-finger gesture can suppress the compatibility click on touch devices.
+  if(e.target.closest('#recenter') && e.button===0){
+    recenter()
+    return
+  }
   const el=e.target.closest('#stick,#freeze,#power,#world')
   if(!el || e.button!==0 || [...gestures.values()].some(g=>g.id===el.id))return
   e.preventDefault()
@@ -282,7 +311,7 @@ for(const name of ['pointerup','pointercancel','lostpointercapture'])window.addE
   gestures.delete(e.pointerId)
 })
 function input(dt){
-  if(modal||document.hidden)return {x:0,z:0,freeze:true,ability:false}
+  if(modal||document.hidden||rotateNeeded())return {x:0,z:0,freeze:true,ability:false}
   const k=(...names)=>+names.some(n=>keys.has(n))
   view.yaw+=(k('KeyQ')-k('KeyF'))*dt*2.7
   const x=k('KeyD','ArrowRight')-k('KeyA','ArrowLeft')+stickX,z=k('KeyS','ArrowDown')-k('KeyW','ArrowUp')+stickZ
@@ -292,10 +321,13 @@ function input(dt){
 let last=performance.now(),acc=0
 function frame(now){
   const dt=Math.max(0,Math.min(.2,(now-last)/1000));last=now
+  const rotate=rotateNeeded()
+  if($('rotate').hidden===rotate){resetInput();$('rotate').hidden=!rotate}
+  $('liveMic').hidden=!(voice&&mode==='playing'&&!modal&&!rotate)
   if(mode==='playing'){
     const command=input(dt)
     if(net){net.input(command);trigger=false}
-    else if(!modal){
+    else if(!modal&&!rotate){
       acc+=dt
       while(acc>=1/60){
         stepGame(state,{[id]:command},1/60)

@@ -82,10 +82,12 @@ async function testPhone(name, w, h) {
       await tap('how')
       await tap('dismiss')
       await tap('friends')
-      await tap('join')
-      await page.locator('#name').tap()
-      await page.locator('#name').fill('Phone')
-      await tap('back')
+      if (!url.startsWith('file:')) {
+        await tap('join')
+        await page.locator('#name').tap()
+        await page.locator('#name').fill('Phone')
+        await tap('back')
+      }
       await tap('back')
       await tap('solo')
       await tap('type-chair')
@@ -101,6 +103,13 @@ async function testPhone(name, w, h) {
       }
       await tap('level-easy')
       await tap('confirm')
+      if(height>width){
+        if(await page.evaluate(()=>innerHeight>innerWidth)){
+          await page.waitForSelector('#rotate:visible')
+          await page.setViewportSize({width:height,height:width})
+        }
+        await page.waitForSelector('#rotate',{state:'hidden'})
+      }
       await page.waitForSelector('#stick')
       await page.waitForSelector('#ability')
       const stick = await center('#stick', 1)
@@ -134,8 +143,8 @@ async function testPhone(name, w, h) {
       await page.waitForSelector('#freeze.active', { state: 'detached' })
       await center('#recenter', 6)
       await page.locator('#recenter').tap()
-      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
-      assert.deepEqual((await page.evaluate(marker)).shape, stopped.shape, 'Recenter failed')
+      await page.waitForFunction(() => document.querySelector('#recenter svg').style.transform === 'rotate(0rad)', null, {timeout:4000})
+      assert.ok(JSON.stringify((await page.evaluate(marker)).shape)===JSON.stringify(stopped.shape), label+' recenter failed')
       await tap('pause')
       await tap('leave')
       await page.waitForSelector('.home')
