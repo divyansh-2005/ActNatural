@@ -12,15 +12,42 @@ const mobile=()=>matchMedia('(pointer:coarse), (max-width:820px)').matches
 const defaults={name:'',type:'chair',map:0,difficulty:'normal',quality:mobile()?'low':'high',audio:true,bests:{},sensitivity:45}
 const phone=()=>matchMedia('(pointer:coarse)').matches&&Math.min(innerWidth,innerHeight)<650
 const rotateNeeded=()=>mode==='playing'&&phone()&&innerHeight>innerWidth
-async function landscape(){
+let landscapeSession
+function releaseLandscape(){
+  const session=landscapeSession
+  landscapeSession=null
+  if(!session)return
+  if(session.lockRequested)try{screen.orientation?.unlock?.()}catch{}
+  // Keep fullscreen when the player chose it from the main menu.
+  if(session.autoFullscreen && document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+}
+async function landscape(retry=false){
   if(!phone())return
+  const session=landscapeSession??={}
+  if(!document.fullscreenElement && document.fullscreenEnabled){
+    try{
+      await document.documentElement.requestFullscreen({navigationUI:'hide'})
+      if(session!==landscapeSession){
+        if(!landscapeSession && document.fullscreenElement)await document.exitFullscreen()
+        return
+      }
+      session.autoFullscreen=true
+    }catch{}
+  }
+  if(session!==landscapeSession)return
   try{
-    if(!document.fullscreenElement && document.fullscreenEnabled)await document.documentElement.requestFullscreen({navigationUI:'hide'})
-    await screen.orientation?.lock?.('landscape')
-  }catch{} // Safari and embedded browsers require physical rotation.
+    if(screen.orientation?.lock){
+      session.lockRequested=true
+      await screen.orientation.lock('landscape')
+      return
+    }
+  }catch{}
+  if(retry && rotateNeeded())notify('Turn off rotation lock, then turn your phone sideways.')
 }
 let prefs={...defaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('act-natural-v1')))}catch{}
+if(!Number.isFinite(prefs.sensitivity))prefs.sensitivity=defaults.sensitivity
+prefs.sensitivity=Math.max(15,Math.min(100,Math.round(prefs.sensitivity/5)*5))
 const save=()=>{try{localStorage.setItem('act-natural-v1',JSON.stringify(prefs))}catch{}}
 let world,state,id,net,room,mode='home',modal='',code='',noticeTimer,voice=false,newBest=false
 const view={menu:true,yaw:0,pitch:.48}
@@ -62,6 +89,7 @@ function show(next){
   $('hud').hidden=true
   let body=''
   if(mode==='home'){
+    releaseLandscape()
     ui.innerHTML=`<section class="home"><h1 class="logo" aria-label="Act Natural!"><span class="act">ACT</span><span>NATURAL!</span></h1>
     <nav class="menu">${btn('solo',icon('play')+'Play solo'+icon('next'),'btn primary')}
     ${btn('friends',icon('group')+'Multiplayer'+icon('next'))}
@@ -98,6 +126,7 @@ function show(next){
     <div class="bar"><span>Cards　${state.cards.filter(c=>c.taken).length}/3</span><span>Lives lost　${state.captures}</span><span>Time　${fmt(state.duration-state.time)}</span></div>`
     body+=net?(ishost?btn('lobby',icon('group')+'Return to lobby','btn primary'):'<small class="center">Waiting for the host to return to the lobby…</small>'):
       (won?btn('advance','Next location '+icon('next'),'btn primary'):'')+btn('retry','Play again',won?'btn':'btn primary')
+    if(net&&voice)body+=micButton()
     body+=btn('leave','Main menu','link')
   }
   ui.innerHTML='<section class="panel">'+body+'</section>'
@@ -121,9 +150,9 @@ function dialog(name){
   }else if(name==='settings'){
     body=header('Settings','dismiss')+`<div class="bar"><h3>Sound effects</h3>${btn('audio',icon(prefs.audio?'volume':'mute')+(prefs.audio?'On':'Off'))}</div>
     <div class="bar"><h3>Graphics</h3>${btn('quality',prefs.quality==='high'?'High':'Low')}</div>
+    <small>Low reduces resolution and turns off shadows for smoother play.</small>
     <label class="bar" for="sensitivity"><h3>Look sensitivity</h3><span id="amount">${prefs.sensitivity}%</span></label>
-    <input id="sensitivity" type="range" min="15" max="100" step="5" value="${prefs.sensitivity}">
-    <small>Low reduces resolution and turns off shadows for smoother play.</small>`+btn('dismiss','Done','btn primary')
+    <input id="sensitivity" type="range" min="15" max="100" step="5" value="${prefs.sensitivity}">`+btn('dismiss','Done','btn primary')
   }else if(name==='pause'){
     body=header(net?'Room menu':'Paused','dismiss')+(net?'<small>The match continues. Stay hidden!</small>':'')+btn('dismiss',icon('play')+'Resume','btn primary')+
       '<div class="pair">'+btn('how','Controls')+btn('settings','Settings')+'</div>'+(net?micButton()+'<small>Join to send live mic audio through the server to other voice participants in your room.</small>':btn('retry','Restart round'))+btn('leave',net?'Leave room':'Main menu','link')
@@ -137,11 +166,11 @@ function dismiss(){
   else if(mode==='playing')dialog('pause')
   else if(['solo','friends','host','join'].includes(mode)){
     net?.close();net=null
+    releaseLandscape()
     show(mode==='host'||mode==='join'?'friends':'home')
   }
 }
 function leave(){
-  try{screen.orientation?.unlock?.()}catch{}
   net?.close();net=room=state=null;code='';voice=false;id=null
   dialog('');show('home')
 }
@@ -157,7 +186,7 @@ function connect(){
     },
     onClose:reason=>{leave();notify(reason)},
     onError:notify,
-    onVoice:enabled=>{voice=enabled;if(mode==='lobby')show('lobby');if(modal==='pause')dialog('pause')
+    onVoice:enabled=>{voice=enabled;if(mode==='lobby'||mode==='result')show(mode);if(modal==='pause')dialog('pause')
       if(enabled)notify('Mic on · Friends must join voice too')}
   })
   if(mode==='host')net.host({...prefs,name})
@@ -195,7 +224,7 @@ document.addEventListener('click',async e=>{
   const a=e.target.closest('button')?.dataset.act
   if(!a)return
   audioOn(prefs.audio);sound('click')
-  if(a==='confirm'||a==='start'||a==='retry'||a==='rotate')landscape()
+  if(a==='confirm'||a==='start'||a==='retry'||a==='rotate')landscape(a==='rotate')
   if(['friends','solo','host','join'].includes(a))show(a)
   if(['how','settings','pause'].includes(a))dialog(a)
   if(['dismiss','back'].includes(a))dismiss()
@@ -208,6 +237,10 @@ document.addEventListener('click',async e=>{
   if(a==='advance'){state=null;prefs.map=(prefs.map+1)%MAPS.length;save();show('solo')}
   if(a==='mic'){
     const button=e.target.closest('button')
+    if(button.id==='liveMic'){
+      if(voice)await net?.voice(false)
+      return
+    }
     if(!voice){button.textContent='Connecting…';button.disabled=true}
     await net?.voice(!voice)
     button.disabled=false

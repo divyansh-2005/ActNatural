@@ -4,7 +4,7 @@ Updated 2026-12-29. Release 1.0.0. The main agent integrated the work of three s
 
 ## Current checkpoint
 
-- Node 22 and npm are installed. Dependencies installed locally. Use npm.cmd on Windows if script execution is disabled. Browser JS uses native ES modules and a Three.js import map. No cloud backend or external accounts.
+- Node 22 and npm are installed. Dependencies installed locally. Use npm.cmd on Windows if script execution is disabled. Browser JS uses native ES modules and a Three.js import map. Solo runs in the browser. The room server runs on LAN or Vercel.
 - Gameplay agent completed public/game.js and public/maps.js. Five maps, three difficulty settings, six furniture types, three collectible keycards, guards, cover, abilities, rescue, exit, scoring and end states. Automated play completed all five normal maps. See tests/game.test.js.
 - Multiplayer agent completed server.js and public/network.js. Authoritative 60 Hz simulation, 20 Hz snapshots, LAN rooms for 2–6 players, lobby, rematch, host migration, optional proximity voice on localhost or HTTPS. Four suites passed, two WebSocket clients completed a full Easy round. See tests/network.test.js.
 - World agent built public/world.js and public/art/*.js. Chrome render checks covered the menu, all six hero models and all five levels. Camera cutaways and multiplayer interpolation are complete.
@@ -18,6 +18,8 @@ Updated 2026-12-29. Release 1.0.0. The main agent integrated the work of three s
 4. Repository target is https://github.com/divyansh-2005/ActNatural on main. Check git status and git log before editing. Rerun the tests and rebuild the solo HTML after changes.
 
 ## Phone and online release
+
+The three agents resumed after the usage reset. Gameplay reviewed landscape transitions, the sensitivity slider and voice controls. Multiplayer reviewed consent, interrupted audio and disconnects. World checked phone rendering and rotation. The desktop test now selects visible buttons so it cannot click the hidden rotation screen. The voice test also checks leaving and rejoining in a round. Run all three browser checks against the production link after publishing.
 
 Latest changes require landscape during phone gameplay. Portrait menus remain available. On browsers that cannot lock orientation a rotate prompt pauses solo play. Touch camera sensitivity defaults to 45% and a progressive joystick filters small accidental movements. Voice now runs through the room WebSocket with explicit opt-in, replacing direct WebRTC connections. Both users must join voice on HTTPS or localhost. Run node tests/voice.mjs with the production URL to check non-silent simulated audio in both directions and microphone shutdown.
 

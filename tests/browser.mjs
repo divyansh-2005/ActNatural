@@ -20,7 +20,7 @@ async function start(n,target=url){
   return p
 }
 const shot=(p,name)=>p.screenshot({path:'checks/'+name+'.jpg',quality:90,timeout:30000})
-const act=(p,a)=>p.locator('[data-act="'+a+'"]').last().click({timeout:20000})
+const act=(p,a)=>p.locator('[data-act="'+a+'"]:visible').last().click({timeout:20000})
 try{
   const p=await start('p',process.argv[2]||url)
   await shot(p,'home')

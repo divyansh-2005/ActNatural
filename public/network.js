@@ -45,6 +45,7 @@ export class Network {
           this.id = msg.id
           this.hostId = msg.hostId
           this.room = msg
+          this.audio?.syncRoster?.()
           if (msg.op === 'lobby') {
             this.state = null
             this.handlers.onLobby?.(msg)
@@ -118,9 +119,10 @@ export class Network {
     } catch (error) {
       if(request!==this.voiceRequest)return
       this.voice(false)
-      this.handlers.onError?.(error.name==='NotAllowedError'
-        ? 'Allow microphone access in browser site settings, then join voice again.'
-        : 'No working microphone. Check your input device and rejoin voice.')
+      this.handlers.onError?.({
+        NotAllowedError:'Allow microphone access in browser and phone settings, then join voice again.',
+        NotReadableError:'Microphone busy. Close other calling apps and rejoin voice.',
+      }[error.name] || 'No working microphone. Check your input device and rejoin voice.')
     }
   }
 }

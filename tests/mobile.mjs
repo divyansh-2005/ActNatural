@@ -112,6 +112,17 @@ async function testPhone(name, w, h) {
       }
       await page.waitForSelector('#stick')
       await page.waitForSelector('#ability')
+      if (width > height) {
+        // Mid-round rotation must block gameplay and pause the solo clock.
+        await page.setViewportSize({ width: height, height: width })
+        await page.waitForSelector('#rotate:visible')
+        await center('#rotate [data-act=rotate]', 7)
+        const remaining = await page.locator('#time').textContent()
+        await page.waitForTimeout(1150)
+        assert.equal(await page.locator('#time').textContent(), remaining, label + ' ran in portrait')
+        await page.setViewportSize({ width, height })
+        await page.waitForSelector('#rotate', { state: 'hidden' })
+      }
       const stick = await center('#stick', 1)
       const freeze = await center('#freeze', 2)
       const power = await center('#power', 3)
@@ -121,6 +132,9 @@ async function testPhone(name, w, h) {
       assert.ok(Number.isFinite(start.x), 'Missing white player marker')
       const right = { ...stick, x: stick.x + 36 }
       await touch('touchStart', stick)
+      await touch('touchMove', { ...stick, x: stick.x + 4 })
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+      assert.deepEqual((await page.evaluate(marker)).shape, start.shape, label + ' drifted in the dead zone')
       await touch('touchMove', right)
       const deadline = Date.now() + 5000
       while ((await page.evaluate(marker)).x < start.x + 4) {
@@ -138,6 +152,9 @@ async function testPhone(name, w, h) {
       await touch('touchMove', right, freeze, power, { ...camera, x: camera.x + 105 })
       await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
       assert.notDeepEqual((await page.evaluate(marker)).shape, stopped.shape, 'Swipe did not turn camera')
+      const degrees = await page.locator('#recenter svg').evaluate(el =>
+        Math.abs(parseFloat(el.style.transform.slice(7))) * 180 / Math.PI)
+      assert.ok(degrees > 18 && degrees < 30, label + ' expected a gentle turn from 105 px, got ' + degrees)
       assert.ok(await page.locator('#freeze.active').count(), 'Lost freeze during simultaneous swipe')
       await touch('touchEnd')
       await page.waitForSelector('#freeze.active', { state: 'detached' })

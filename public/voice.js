@@ -11,13 +11,18 @@ export class RoomAudio{
     this.net=net
     this.ctx=new AudioContext({latencyHint:'interactive'})
     this.next=new Map()
+    this.playing=new Map()
     this.data=new Uint8Array(SIZE)
     this.index=this.phase=this.sum=this.n=0
-    this.resume=()=>{if(this.ctx.state!=='running'&&!this.closed)this.ctx.resume().catch(()=>{})}
+    this.resume=()=>{
+      if(this.closed||this.ctx.state==='running')return
+      this.ctx.resume().then(()=>{this.blocked=false}).catch(()=>{})
+    }
   }
   async start(){
     this.resume()
     document.addEventListener('pointerup',this.resume)
+    document.addEventListener('touchend',this.resume)
     document.addEventListener('visibilitychange',this.resume)
     const stream=await navigator.mediaDevices.getUserMedia({
       audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false
@@ -26,7 +31,13 @@ export class RoomAudio{
     const ctx=this.ctx
     this.stream=stream
     this.resume()
-    stream.getAudioTracks()[0].onended=()=>{if(!this.closed)this.net.voice(false)}
+    const track=stream.getAudioTracks()[0]
+    if(!track||track.readyState==='ended')throw new Error('No live microphone')
+    track.onended=()=>{
+      if(this.closed)return
+      this.net.voice(false)
+      this.net.handlers.onError?.('Microphone disconnected. Join voice again to reconnect.')
+    }
     this.source=ctx.createMediaStreamSource(stream)
     if(ctx.audioWorklet){
       const worker=`class Encoder extends AudioWorkletProcessor{
@@ -58,6 +69,19 @@ export class RoomAudio{
     // The processor writes only silence locally, never monitor the user's mic.
     this.source.connect(this.node).connect(ctx.destination)
   }
+  syncRoster(){
+    // Cancel already scheduled audio when a participant leaves or withdraws
+    // consent, including buffers waiting for an interrupted phone to resume.
+    const {room,id}=this.net
+    const active=new Set(room.players.filter(p=>p.voice).map(p=>p.id))
+    for(const [sender,sources] of this.playing){
+      if(active.has(id)&&active.has(sender))continue
+      for(const src of sources)src.stop()
+      this.playing.delete(sender)
+      this.next.delete(sender)
+    }
+    if(!active.has(id)||active.size<2)this.index=this.phase=this.sum=this.n=0
+  }
   encode(a){
     const net=this.net,ws=net.socket
     if(this.closed||ws?.readyState!==1||!net.room?.players.some(p=>p.id!==net.id&&p.voice)){
@@ -83,7 +107,17 @@ export class RoomAudio{
     const id=decoder.decode(new Uint8Array(frame,0,36))
     if(!this.net.room?.players.some(p=>p.id===id&&p.voice))return
     const c=this.ctx
-    if(c.state!=='running'){this.resume();return}
+    if(c.state!=='running'){
+      // Avoid queuing 25 resume requests per second per teammate while a
+      // phone requires another user gesture after a call or app switch.
+      if(!this.blocked){
+        this.blocked=true
+        this.resume()
+        this.net.handlers.onError?.('Tap the screen to resume voice audio.')
+      }
+      return
+    }
+    this.blocked=false
     const next=this.next.get(id)||0
     if(next>c.currentTime+.28)return
     const t=next<c.currentTime+.005?c.currentTime+.085:next
@@ -97,6 +131,10 @@ export class RoomAudio{
     gain.gain.value=Math.max(.4,Math.min(1,1.2-dist*.032))
     src.buffer=buffer
     src.connect(gain).connect(c.destination)
+    const sources=this.playing.get(id)||new Set()
+    this.playing.set(id,sources)
+    sources.add(src)
+    src.onended=()=>{sources.delete(src);src.disconnect();gain.disconnect()}
     src.start(t)
     this.next.set(id,t+buffer.duration)
   }
@@ -104,10 +142,12 @@ export class RoomAudio{
     if(this.closed)return
     this.closed=true
     document.removeEventListener('pointerup',this.resume)
+    document.removeEventListener('touchend',this.resume)
     document.removeEventListener('visibilitychange',this.resume)
     this.stream?.getTracks().forEach(t=>t.stop())
     this.source?.disconnect()
     this.node?.disconnect()
+    this.playing.clear()
     this.ctx.close().catch(()=>{})
   }
 }
