@@ -11,7 +11,8 @@ const ui=$('ui'),overlay=$('overlay'),canvas=$('world'),tools=$('tools')
 const mobile=()=>matchMedia('(pointer:coarse), (max-width:820px)').matches
 const defaults={name:'',type:'chair',map:0,difficulty:'normal',quality:mobile()?'low':'high',audio:true,bests:{},sensitivity:45}
 const phone=()=>matchMedia('(pointer:coarse)').matches&&Math.min(innerWidth,innerHeight)<650
-const rotateNeeded=()=>mode==='playing'&&phone()&&innerHeight>innerWidth
+const rotateNeeded=()=>mode==='playing'&&prefs.landscape&&phone()&&innerHeight>innerWidth
+const orientationPicker=()=>phone()?'<div class="seg orientation">'+btn('auto','Auto rotate',!prefs.landscape?'selected':'')+btn('wide','Landscape',prefs.landscape?'selected':'')+'</div>':''
 let landscapeSession
 function releaseLandscape(){
   const session=landscapeSession
@@ -22,7 +23,7 @@ function releaseLandscape(){
   if(session.autoFullscreen && document.fullscreenElement)document.exitFullscreen().catch(()=>{})
 }
 async function landscape(retry=false){
-  if(!phone())return
+  if(!phone()||!prefs.landscape)return
   const session=landscapeSession ??= {}
   if(!document.fullscreenElement && document.fullscreenEnabled){
     try{
@@ -45,6 +46,14 @@ async function landscape(retry=false){
   if(retry && rotateNeeded())notify('Turn off rotation lock, then turn your phone sideways.')
 }
 let prefs={...defaults}
+prefs.landscape=false
+let departureTimer
+function updateMic(){
+  const active=voice&&!net?.audio?.muted
+  $('liveMic').textContent=!voice?'Join voice':active?'● Mic on':'Mic off'
+  $('liveMic').setAttribute('aria-pressed',String(active))
+  $('liveMic').title=!voice?'Join room voice chat':active?'Mute microphone':'Unmute microphone'
+}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('act-natural-v1')))}catch{}
 if(!Number.isFinite(prefs.sensitivity))prefs.sensitivity=defaults.sensitivity
 prefs.sensitivity=Math.max(15,Math.min(100,Math.round(prefs.sensitivity/5)*5))
@@ -87,7 +96,7 @@ function show(next){
   ui.className=mode==='home'?'':'scrim'
   $('shade').hidden=mode!=='home'
   $('hud').hidden=true
-  $('liveMic').hidden=true
+  $('roomActions').hidden=true
   let body=''
   if(mode==='home'){
     releaseLandscape()
@@ -103,6 +112,7 @@ function show(next){
     body+=selectType()
     if(mode!=='join')body+=locationPicker()
     else body+='<input id="code" maxlength="5" autocomplete="off" placeholder="Room code" aria-label="Room code" value="'+esc(code)+'">'
+    body+=orientationPicker()
     body+=`<div class="pair">${back()}${btn('confirm',icon('play')+({solo:'Start escape',host:'Create room',join:'Join room'}[mode]),'btn primary')}</div>`
   }else if(mode==='friends'){
     body=header('Multiplayer')+(location.protocol==='file:'?
@@ -140,7 +150,9 @@ function dialog(name){
   resetInput()
   if(!name){overlay.innerHTML='';return}
   let body=''
-  if(name==='how'){
+  if(name==='askLeave'){
+    body='<h2>Leave this room?</h2><p>Your teammates can keep playing. You can rejoin when they return to the lobby.</p>'+btn('leave','Leave room','btn primary')+btn('dismiss','Keep playing')
+  }else if(name==='how'){
     body=header('How to play','dismiss')+`<div class="instructions pick">
     <div class="row">${icon('card')}<p><b>Find 3 keycards.</b> Touch the gold diamonds on your map, then get everyone to the green exit at the top.</p></div>
     <div class="row">${icon('eye')}<p><b>Act natural.</b> Hold ${mobile()?'the freeze button':'Space'} before the alert bar fills. A matching floor spot stops you instantly. Already chased? Get behind cover, then freeze.</p></div>
@@ -153,7 +165,7 @@ function dialog(name){
     <div class="bar"><h3>Graphics</h3>${btn('quality',prefs.quality==='high'?'High':'Low')}</div>
     <small>Low reduces resolution and turns off shadows for smoother play.</small>
     <label class="bar" for="sensitivity"><h3>Look sensitivity</h3><span id="amount">${prefs.sensitivity}%</span></label>
-    <input id="sensitivity" type="range" min="15" max="100" step="5" value="${prefs.sensitivity}">`+btn('dismiss','Done','btn primary')
+    <input id="sensitivity" type="range" min="15" max="100" step="5" value="${prefs.sensitivity}">`+orientationPicker()+btn('dismiss','Done','btn primary')
   }else if(name==='pause'){
     body=header(net?'Room menu':'Paused','dismiss')+(net?'<small>The match continues. Stay hidden!</small>':'')+btn('dismiss',icon('play')+'Resume','btn primary')+
       '<div class="pair">'+btn('how','Controls')+btn('settings','Settings')+'</div>'+(net?micButton()+'<small>Join to send live mic audio through the server to other voice participants in your room.</small>':btn('retry','Restart round'))+btn('leave',net?'Leave room':'Main menu','link')
@@ -162,7 +174,7 @@ function dialog(name){
   overlay.scrollTop=0
 }
 function dismiss(){
-  if(modal==='pause')dialog('')
+  if(modal==='pause'||modal==='askLeave')dialog('')
   else if(modal)dialog(state&&mode==='playing'?'pause':'')
   else if(mode==='playing')dialog('pause')
   else if(['solo','friends','host','join'].includes(mode)){
@@ -172,6 +184,7 @@ function dismiss(){
   }
 }
 function leave(){
+  $('departure').hidden=true
   net?.close();net=room=state=null;code='';voice=false;id=null
   dialog('');show('home')
 }
@@ -187,7 +200,13 @@ function connect(){
     },
     onClose:reason=>{leave();notify(reason)},
     onError:notify,
-    onVoice:enabled=>{voice=enabled;if(mode==='lobby'||mode==='result')show(mode);if(modal==='pause')dialog('pause')
+    onLeft:name=>{
+      clearTimeout(departureTimer)
+      $('departure').textContent=name+' left the room'
+      $('departure').hidden=false
+      departureTimer=setTimeout(()=>$('departure').hidden=true,3500)
+    },
+    onVoice:enabled=>{voice=enabled;updateMic();if(mode==='lobby'||mode==='result')show(mode);if(modal==='pause')dialog('pause')
       if(enabled)notify('Mic on · Friends must join voice too')}
   })
   if(mode==='host')net.host({...prefs,name})
@@ -205,6 +224,7 @@ function begin(){
   notify('')
   mode='playing';ui.className='';ui.innerHTML='';tools.innerHTML='';$('shade').hidden=true
   setupHud(state,me())
+  updateMic()
   view.yaw=0;view.pitch=.48;acc=0;last=performance.now()
 }
 function finish(){
@@ -227,7 +247,14 @@ document.addEventListener('click',async e=>{
   audioOn(prefs.audio);sound('click')
   if(a==='confirm'||a==='start'||a==='retry'||a==='rotate')landscape(a==='rotate')
   if(['friends','solo','host','join'].includes(a))show(a)
-  if(['how','settings','pause'].includes(a))dialog(a)
+  if(['how','settings','pause','askLeave'].includes(a))dialog(a)
+  if(a==='auto'||a==='wide'){
+    prefs.landscape=a==='wide';save()
+    if(!prefs.landscape)releaseLandscape()
+    else if(mode==='playing')landscape()
+    if(modal)dialog(modal)
+    else if(mode!=='playing')show(mode)
+  }
   if(['dismiss','back'].includes(a))dismiss()
   if(a==='leave')leave()
   if(a==='recenter')recenter()
@@ -236,12 +263,19 @@ document.addEventListener('click',async e=>{
   if(a==='lobby')net.lobby()
   if(a==='retry')solo()
   if(a==='advance'){state=null;prefs.map=(prefs.map+1)%MAPS.length;save();show('solo')}
+  if(a==='toggleMic'&&net){
+    if(voice){
+      net.audio.setMuted(!net.audio.muted)
+      updateMic()
+    }else{
+      $('liveMic').disabled=true
+      await net.voice(true)
+      $('liveMic').disabled=false
+      updateMic()
+    }
+  }
   if(a==='mic'){
     const button=e.target.closest('button')
-    if(button.id==='liveMic'){
-      if(voice)await net?.voice(false)
-      return
-    }
     if(!voice){button.textContent='Connecting…';button.disabled=true}
     await net?.voice(!voice)
     button.disabled=false
@@ -357,7 +391,7 @@ function frame(now){
   const dt=Math.max(0,Math.min(.2,(now-last)/1000));last=now
   const rotate=rotateNeeded()
   if($('rotate').hidden===rotate){resetInput();$('rotate').hidden=!rotate}
-  $('liveMic').hidden=!(voice&&mode==='playing'&&!modal&&!rotate)
+  $('roomActions').hidden=!(net&&mode==='playing'&&!modal&&!rotate)
   if(mode==='playing'){
     const command=input(dt)
     if(net){net.input(command);trigger=false}

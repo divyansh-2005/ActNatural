@@ -1,7 +1,7 @@
 import { RoomAudio } from './voice.js'
 export class Network {
-  constructor({ onLobby, onState, onError, onClose, onVoice, url } = {}) {
-    this.handlers = { onLobby, onState, onError, onClose, onVoice }
+  constructor({ onLobby, onState, onError, onClose, onVoice, onLeft, url } = {}) {
+    this.handlers = { onLobby, onState, onError, onClose, onVoice, onLeft }
     this.url = url
     this.voiceRequest = 0
     this.nextInput = 0
@@ -44,6 +44,9 @@ export class Network {
           clearTimeout(this.timeout)
           this.id = msg.id
           this.hostId = msg.hostId
+          for(const p of this.room?.players||[]){
+            if(!msg.players.some(q=>q.id===p.id))this.handlers.onLeft?.(p.name)
+          }
           this.room = msg
           this.audio?.syncRoster?.()
           if (msg.op === 'lobby') {

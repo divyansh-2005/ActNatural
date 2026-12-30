@@ -31,7 +31,7 @@ export function actor(s,parent,type,hero=false) {
     }
     y=1.49;z=-.18;scale=1.22;
   } else if (type==='sofa'){
-    for(const a of sid)for(const b of sid)B(outfit,'#713941',a*.757,.16,b*.361,.14,.327,.134,.036);
+    B(outfit,'#085360',0,.142,0,1.79,.284,.92,.07,smooth);
     B(outfit,'#087278',0,.406,0,1.931,.347,.995,.144,smooth);
     B(outfit,teal,0,.879,-.324,1.91,1.145,.429,.2,smooth).rotation.x=-.08;
     for(const a of sid) {
@@ -87,7 +87,7 @@ export function actor(s,parent,type,hero=false) {
     O(outfit,teal,.215,1.309,.178,.452,.56,.452);
     y=.959;z=.57;scale=.857;tall=1.65;
   } else if(type==='mirror'){
-    for(const a of sid)B(outfit,'#975837',a*.319,.157,0,.125,.189,.832,.047);
+    B(outfit,'#975837',0,.115,0,1.16,.23,.72,.07,smooth);
     B(outfit,'#8e432d',0,1.15,0,1.118,1.961,.278,.131,smooth);
     B(outfit,gold,0,1.16,.06,1.123,1.916,.22,.102,smooth);
     B(outfit,'#93ddff',0,1.16,.178,.968,1.751,.098,.048);
@@ -150,11 +150,13 @@ export function actor(s,parent,type,hero=false) {
     O(eye,ink,a*.054,.216+(type==='lamp'?.035*a:0),.072,.237,.067,.067).rotation.z=guard?a*.451:type==='sofa'?a*.231:-a*.251;
     if(!guard)O(eye,'#fc7b54',a*.168,-.16,-.009,.122,.053,.05);
     eyes.push(s.batch(eye,false));
-    const leg=G(body,a*(guard?.215:.249),guard?.748:.224,0);
-    B(leg,guard?'#1f3358':dark,0,-.199,0,guard?.33:.116,guard?.572:.361,guard?.333:.12,.05);
-    B(leg,ink,0,guard?-.592:-.313,.075,guard?.369:.253,guard?.244:.159,guard?.55:.349,.079,smooth);
-    B(leg,guard?dark:cream,0,guard?-.709:-.392,.075,guard?.382:.259,.069,guard?.56:.35,.031);
-    legs.push(s.batch(leg));
+    if(guard){
+      const leg=G(body,a*.215,.748,0);
+      B(leg,'#1f3358',0,-.199,0,.33,.572,.333,.05);
+      B(leg,ink,0,-.592,.075,.369,.244,.55,.079,smooth);
+      B(leg,dark,0,-.709,.075,.382,.069,.56,.031);
+      legs.push(s.batch(leg));
+    }
   }
   s.batch(mouth,false);
   s.batch(outfit);
@@ -162,16 +164,17 @@ export function actor(s,parent,type,hero=false) {
   const halo=G(root,0,.05,0);
   R(halo,'!#58fadb',0,0,0,.796,.021).rotation.x=Math.PI/2;
   s.batch(halo,false);
+  const floorOffset={chair:-.007,cart:-.014,lamp:-.064,bin:-.1375}[type]??0;
   function pose(t,speed,freeze,active,down=false) {
     const running=Math.min(1,speed*.3);
     const step=t*(hero?5:12),walk=Math.sin(step)*running,blink=(t%3.78)>3.649;
     const awake=guard||!freeze;
-    const lift=guard?0:(awake?.222:0);
-    body.position.y=lift+(awake?.019*Math.sin(t*3.5)+Math.abs(walk)*.088:0);
-    body.rotation.z=down?1.39:walk*.091+(awake&&!guard?.028*Math.cos(t*2.7):0);
-    body.rotation.x=running*.123;
+    body.position.y=guard?.019*Math.sin(t*3.5)+Math.abs(walk)*.088:floorOffset;
+    body.rotation.z=down?1.39:guard?walk*.091:0;
+    body.rotation.x=guard?running*.123:0;
+    if(!guard)face.position.y=y+(awake?.016*Math.sin(t*3.5):0);
     if(down)body.position.y=.797;
-    legs.forEach((l,i)=>{l.rotation.x=(i?-1:1)*walk*.915;l.visible=awake;});
+    legs.forEach((l,i)=>{l.rotation.x=(i?-1:1)*walk*.915;});
     for(const eye of eyes){eye.visible=awake;eye.scale.y=blink||down?.074:1;}
     mouth.visible=awake;
     halo.visible=!!active;

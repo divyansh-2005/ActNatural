@@ -19,7 +19,7 @@ Open [the local game](http://localhost:4173/). For offline solo play, run `npm r
 
 ## Controls
 
-On phones, turn the screen sideways to play. The game requests landscape mode where supported. Otherwise rotate the phone and disable rotation lock if needed. The touch camera defaults to 45% sensitivity. Adjust it in Settings. Short joystick movements walk slowly and a full push runs.
+On phones, choose Auto rotate for either portrait or landscape, or select Landscape to request a sideways screen. Change this before a round or in Settings. The touch camera defaults to 45% sensitivity. Adjust it in Settings. Short joystick movements walk slowly and a full push runs.
 
 | Action | Keyboard and mouse | Touch |
 |---|---|---|
@@ -42,14 +42,14 @@ Try all five locations on Easy, Normal or Hard. Earn 300 points per card, 500 pe
 2. Friends open that same address in their browsers, select **Join with code** and enter the code. Up to six players can join. If multiple network adapters are listed, use the address on your shared network.
 3. The host starts the game. Walk up to a caught friend within eight seconds to save a life. Everyone must escape. Opening the menu keeps the match running. The host can return everyone to the lobby for a rematch.
 
-The server listens on port 4173 on all interfaces. Use it on a trusted network. For voice chat, open the public HTTPS game link or localhost. Each participant selects **Join voice** in the lobby or room menu and grants microphone permission. The server forwards compressed live audio to other opted-in players in the room without recording it. Distant players sound quieter. Tap **Mic on** to leave voice. Plain HTTP LAN addresses usually cannot access the microphone.
+The server listens on port 4173 on all interfaces. Use it on a trusted network. For voice chat, open the public HTTPS game link or localhost. Each participant selects **Join voice** in the lobby or room menu and grants microphone permission. The server forwards compressed live audio to other opted-in players in the room without recording it. Distant players sound quieter. Use **Join voice** during play, then tap **Mic on** or **Mic off** to mute or unmute while listening. Leave voice in the room menu. The **Leave** button exits the match after confirmation and teammates see who left. Plain HTTP LAN addresses usually cannot access the microphone.
 
 ## Tests
 
 - `npm test` runs the simulation and WebSocket tests, including full routes through all five levels.
 - `npm run browser` runs a Chrome smoke test for solo and two-player controls, using Playwright Core. Set `CHROME_PATH` if Chrome is outside its standard Windows location. Captures go in the ignored `checks/` directory.
 - `node tests/mobile.mjs` checks touch controls in portrait and landscape with Android and iPhone screen sizes in Chrome. Pass an HTTPS deployment URL to run the same checks online.
-- `node tests/voice.mjs` uses simulated microphones to check two-way audio in the lobby, during play and after leaving voice. It also accepts a deployment URL.
+- `node tests/voice.mjs` uses simulated microphones to check two-way audio in the lobby, during play and while muting and unmuting. It also accepts a deployment URL.
 
 ## Vercel
 

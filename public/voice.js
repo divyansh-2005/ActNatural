@@ -82,7 +82,13 @@ export class RoomAudio{
     }
     if(!active.has(id)||active.size<2)this.index=this.phase=this.sum=this.n=0
   }
+  setMuted(muted){
+    this.muted=muted
+    for(const track of this.stream.getAudioTracks())track.enabled=!muted
+    this.index=this.phase=this.sum=this.n=0
+  }
   encode(a){
+    if(this.muted)return
     const net=this.net,ws=net.socket
     if(this.closed||ws?.readyState!==1||!net.room?.players.some(p=>p.id!==net.id&&p.voice)){
       this.index=0

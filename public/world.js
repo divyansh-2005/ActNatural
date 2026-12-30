@@ -74,6 +74,10 @@ export class World {
   }
   clear() {
     if(!this.scene)return;
+    for(const entry of this.cover||[])for(const part of entry.parts||[]){
+      part.mesh.material=part.original;
+      part.faded.dispose();
+    }
     this.light.shadow.dispose();
     this.studio.recycle(this.scene);
     this.heroes=null;
@@ -142,12 +146,14 @@ export class World {
   }
   menu(t,w,h) {
     const cam=this.camera,aspect=w/h;
-    // On phones keep the trio between the title and the buttons. Widen the
-    // lens instead of moving behind the showroom wall or into distant fog.
+    // Keep the camera inside the showroom (front wall at z=8). Widen the
+    // lens on narrow landscapes so the characters fit beside the controls.
     const portrait=aspect<=1;
-    const dist=portrait?5.98:Math.max(5.98,9.81/aspect);
-    cam.fov=portrait?T.MathUtils.radToDeg(2*Math.atan(Math.max(.79,.41/aspect))):36;
-    const offset=aspect>1.16?.175:portrait?0:.095;
+    const dist=5.98;
+    const compact=1-T.MathUtils.smoothstep(aspect,1.15,1.78);
+    const halfHeight=portrait?Math.max(.79,.41/aspect):Math.max(Math.tan(Math.PI/10),(.575+.08*compact)/aspect);
+    cam.fov=T.MathUtils.radToDeg(2*Math.atan(halfHeight));
+    const offset=portrait?0:.175+.037*compact;
     cam.setViewOffset(w,h,-w*offset,portrait?h*.07:0,w,h);
     cam.position.set(.24*Math.sin(t*.395),2.245+.048*Math.sin(t*.552),dist);
     cam.lookAt(portrait?-.121:-.044,1.241,0);
@@ -172,8 +178,8 @@ export class World {
     cam.lookAt(this.focus.x-dx*1.32,this.focus.y,this.focus.z-dz*1.32);
     this.light.position.copy(this.focus).add(new T.Vector3(-12,26,8));
     this.light.target.position.copy(this.focus);
-    // Cut away walls directly in the player's sight line, leaving a floor
-    // footprint so the invisible collision boundary is still clear.
+    // Keep each obstacle at full height. Only fade meshes between the camera
+    // and the player, with separate materials so other props stay opaque.
     this.ray.origin.copy(cam.position);
     this.ray.direction.copy(aim).sub(cam.position).normalize();
     const length=aim.distanceTo(cam.position);
@@ -187,7 +193,16 @@ export class World {
       this.box.min.set(o.x-o.w/2-.23,0,o.z-o.d/2-.23);
       this.box.max.set(o.x+o.w/2+.23,o.h+.695,o.z+o.d/2+.23);
       const cut=this.ray.intersectBox(this.box,this.hit) && this.hit.distanceTo(cam.position)<length-.35;
-      obj.scale.y=cut?.097:1;
+      if(cut&&!entry.parts){
+        entry.parts=[];
+        obj.traverse(mesh=>{
+          if(!mesh.isMesh)return;
+          const original=mesh.material,faded=original.clone();
+          faded.transparent=true;faded.depthWrite=false;faded.opacity=.2;
+          entry.parts.push({mesh,original,faded});
+        });
+      }
+      if(entry.parts)for(const part of entry.parts)part.mesh.material=cut?part.faded:part.original;
     }
     for(const p of state.players){
       let a=this.players.get(p.id);

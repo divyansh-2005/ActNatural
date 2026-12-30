@@ -17,8 +17,9 @@
 <main id="ui"><div class="loading">Opening the showroom…</div></main>
 <div id="tools"></div>
 <div id="overlay" hidden></div>
-<button id="liveMic" hidden data-act="mic" aria-label="Leave voice">● Mic on</button>
-<div id="rotate" hidden><div class="panel center"><h2>Turn your phone sideways</h2><p>Play in landscape with the controls under your thumbs. Turn off rotation lock if your screen stays upright.</p><button class="btn primary" data-act="rotate">Try landscape</button><button class="link" data-act="leave">Main menu</button></div></div>
+<div id="roomActions" hidden><button id="liveMic" data-act="toggleMic">Join voice</button><button data-act="askLeave">Leave</button></div>
+<div id="rotate" hidden><div class="panel center"><h2>Turn your phone sideways</h2><p>Turn off rotation lock or keep playing upright.</p><button class="btn primary" data-act="rotate">Try landscape</button><button class="btn" data-act="auto">Play in portrait</button><button class="link" data-act="leave">Main menu</button></div></div>
+<div id="departure" role="status" hidden></div>
 <div id="notice" role="status"></div>
 <script type="module" src="./main.js"></script>
 </body></html>

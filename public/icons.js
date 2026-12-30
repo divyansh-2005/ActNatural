@@ -22,10 +22,10 @@ const glyphs={
 export function icon(name){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">'+glyphs[name]+'</svg>'}
 const props={
  chair:'<path fill="#939ffa" d="M29 36V52M18 53Q29 48 41 53"/><circle cx="18" cy="54" r="3"/><circle cx="41" cy="54" r="3"/><rect x="12" y="7" width="35" height="29" rx="9" fill="#758aff"/><rect x="9" y="32" width="41" height="10" rx="5" fill="#acbdff"/>',
- sofa:'<rect x="8" y="10" width="44" height="30" rx="10" fill="#fa7566"/><path fill="#ea534e" d="M10 46Q4 46 4 39V28a6 6 0 0 1 12 0v5h28v-5a6 6 0 0 1 12 0v11q0 7-6 7z"/><path d="M13 46v5m34-5v5"/>',
+ sofa:'<rect x="8" y="10" width="44" height="30" rx="10" fill="#fa7566"/><path fill="#ea534e" d="M10 46Q4 46 4 39V28a6 6 0 0 1 12 0v5h28v-5a6 6 0 0 1 12 0v11q0 7-6 7z"/>',
  lamp:'<path d="M30 30v17M20 50h20" stroke-width="5"/><path fill="#ffb534" d="m11 35 7-28h24l7 28z"/><path d="M44 35v8"/>',
  bin:'<path fill="#57d4ae" d="M11 13h38l-5 38H16z"/><rect x="8" y="7" width="44" height="8" rx="4" fill="#69efbd"/><path d="M22 35v9m8-9v9m8-9v9"/>',
  cart:'<path d="M2 6h7l9 36h27" fill="none"/><path fill="#7dd9f5" d="M10 12h44l-6 22H16z"/><circle cx="20" cy="49" r="4"/><circle cx="43" cy="49" r="4"/>',
- mirror:'<path d="M22 43 18 53m20-10 4 10"/><ellipse cx="30" cy="26" rx="20" ry="23" fill="#db97fa"/><ellipse cx="30" cy="26" rx="15" ry="18" fill="#c6f4ff"/><path d="m24 37 6-6" stroke="white"/>'
+ mirror:'<rect x="12" y="46" width="36" height="7" rx="3" fill="#976456"/><ellipse cx="30" cy="26" rx="20" ry="23" fill="#db97fa"/><ellipse cx="30" cy="26" rx="15" ry="18" fill="#c6f4ff"/><path d="m24 37 6-6" stroke="white"/>'
 }
 export function portrait(type){return '<svg viewBox="0 0 60 60" aria-hidden="true" fill="#172642" stroke="#14233e" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">'+props[type]+'<g stroke="none"><ellipse cx="24" cy="22" rx="3" ry="4.3"/><ellipse cx="36" cy="22" rx="3" ry="4.3"/></g></svg>'}

@@ -102,13 +102,11 @@ async function testPhone(name, w, h) {
         await page.waitForFunction(top => document.querySelector('[data-act=confirm]').getBoundingClientRect().top < top - 10, top)
       }
       await tap('level-easy')
+      await tap(width>height?'wide':'auto')
       await tap('confirm')
       if(height>width){
-        if(await page.evaluate(()=>innerHeight>innerWidth)){
-          await page.waitForSelector('#rotate:visible')
-          await page.setViewportSize({width:height,height:width})
-        }
         await page.waitForSelector('#rotate',{state:'hidden'})
+        assert.ok(await page.evaluate(()=>innerHeight>innerWidth))
       }
       await page.waitForSelector('#stick')
       await page.waitForSelector('#ability')
