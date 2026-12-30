@@ -23,7 +23,7 @@ function releaseLandscape(){
 }
 async function landscape(retry=false){
   if(!phone())return
-  const session=landscapeSession??={}
+  const session=landscapeSession ??= {}
   if(!document.fullscreenElement && document.fullscreenEnabled){
     try{
       await document.documentElement.requestFullscreen({navigationUI:'hide'})
@@ -87,6 +87,7 @@ function show(next){
   ui.className=mode==='home'?'':'scrim'
   $('shade').hidden=mode!=='home'
   $('hud').hidden=true
+  $('liveMic').hidden=true
   let body=''
   if(mode==='home'){
     releaseLandscape()
